@@ -164,3 +164,129 @@ export function slugifyPersian(value) {
   }
   return slug.replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
+
+// --- Jalali (Persian) calendar conversion ---
+// Algorithm based on the arithmetic Persian calendar (33-year cycles),
+// as used by the well-known jalaali conversion method.
+const JALAALI_BREAKS = [
+  -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210,
+  1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178,
+];
+
+function div(a, b) { return Math.trunc(a / b); }
+function mod(a, b) { return a - div(a, b) * b; }
+
+function jalCal(jy) {
+  const breaks = JALAALI_BREAKS;
+  const bl = breaks.length;
+  const gy = jy + 621;
+  let leapJ = -14;
+  let jp = breaks[0];
+  if (jy < jp || jy >= breaks[bl - 1]) {
+    throw new RangeError(`Jalaali year ${jy} is out of supported range`);
+  }
+  let jump = 0;
+  for (let i = 1; i < bl; i += 1) {
+    const jm = breaks[i];
+    jump = jm - jp;
+    if (jy < jm) break;
+    leapJ += div(jump, 33) * 8 + div(mod(jump, 33), 4);
+    jp = jm;
+  }
+  let n = jy - jp;
+  leapJ += div(n, 33) * 8 + div(mod(n, 33) + 3, 4);
+  if (mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+  const leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150;
+  const march = 20 + leapJ - leapG;
+  if (jump - n < 6) n = n - jump + div(jump + 4, 33) * 33;
+  let leap = mod(mod(n + 1, 33) - 1, 4);
+  if (leap === -1) leap = 4;
+  return { leap, gy, march };
+}
+
+function g2d(gy, gm, gd) {
+  let d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4)
+    + div(153 * mod(gm + 9, 12) + 2, 5)
+    + gd - 34840408;
+  d = d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752;
+  return d;
+}
+
+function d2g(jdn) {
+  let j = 4 * jdn + 139361631;
+  j += div(div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+  const i = div(mod(j, 1461), 4) * 5 + 308;
+  const gd = div(mod(i, 153), 5) + 1;
+  const gm = mod(div(i, 153), 12) + 1;
+  const gy = div(j, 1461) - 100100 + div(8 - gm, 6);
+  return { gy, gm, gd };
+}
+
+function j2d(jy, jm, jd) {
+  const { gy, march } = jalCal(jy);
+  return g2d(gy, 3, march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
+}
+
+function d2j(jdn) {
+  const { gy } = d2g(jdn);
+  let jy = gy - 621;
+  const { leap, march } = jalCal(jy);
+  const jdn1f = g2d(gy, 3, march);
+  let k = jdn - jdn1f;
+  if (k >= 0) {
+    if (k <= 185) {
+      return { jy, jm: 1 + div(k, 31), jd: mod(k, 31) + 1 };
+    }
+    k -= 186;
+  } else {
+    jy -= 1;
+    k += 179;
+    if (leap === 1) k += 1;
+  }
+  return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
+}
+
+/** Convert a Gregorian date to Jalali. Returns { jy, jm, jd }. */
+export function toJalaali(gy, gm, gd) {
+  return d2j(g2d(Number(gy), Number(gm), Number(gd)));
+}
+
+/** Convert a Jalali date to Gregorian. Returns { gy, gm, gd }. */
+export function toGregorian(jy, jm, jd) {
+  return d2g(j2d(Number(jy), Number(jm), Number(jd)));
+}
+
+/** Whether a Jalali year is a leap year (366 days). */
+export function isLeapJalaaliYear(jy) {
+  return jalCal(Number(jy)).leap === 0;
+}
+
+/** Number of days in a Jalali month. */
+export function jalaaliMonthLength(jy, jm) {
+  const month = Number(jm);
+  if (month < 1 || month > 12) throw new RangeError("Jalaali month must be 1-12");
+  if (month <= 6) return 31;
+  if (month <= 11) return 30;
+  return isLeapJalaaliYear(jy) ? 30 : 29;
+}
+
+export const JALAALI_MONTH_NAMES = [
+  "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+  "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+];
+
+/**
+ * Format a Gregorian Date (or {gy,gm,gd}) as a Persian Jalali date string.
+ * Example: formatJalaaliDate(new Date(2026, 11, 31)) -> "۱۰ دی ۱۴۰۵"
+ */
+export function formatJalaaliDate(date, { digits = "persian" } = {}) {
+  let gy; let gm; let gd;
+  if (date instanceof Date) {
+    gy = date.getFullYear(); gm = date.getMonth() + 1; gd = date.getDate();
+  } else {
+    ({ gy, gm, gd } = date);
+  }
+  const { jy, jm, jd } = toJalaali(gy, gm, gd);
+  const text = `${jd} ${JALAALI_MONTH_NAMES[jm - 1]} ${jy}`;
+  return digits === "persian" ? toPersianDigits(text) : text;
+}
