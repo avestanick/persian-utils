@@ -50,3 +50,21 @@ test("Sheba validation", () => {
 test("slugify", () => {
   assert.equal(slugifyPersian("سلام دنیا ۱۲۳"), "slam-dnya-123");
 });
+
+import {
+  formatJalaaliDate,
+  isLeapJalaaliYear,
+  jalaaliMonthLength,
+  toGregorian,
+  toJalaali,
+} from "../src/index.js";
+
+test("Jalali conversion", () => {
+  assert.deepEqual(toJalaali(2026, 12, 31), { jy: 1405, jm: 10, jd: 10 });
+  assert.deepEqual(toJalaali(2024, 3, 20), { jy: 1403, jm: 1, jd: 1 });
+  assert.deepEqual(toGregorian(1405, 10, 10), { gy: 2026, gm: 12, gd: 31 });
+  assert.equal(isLeapJalaaliYear(1403), true);
+  assert.equal(jalaaliMonthLength(1403, 12), 30);
+  assert.equal(jalaaliMonthLength(1404, 12), 29);
+  assert.equal(formatJalaaliDate(new Date(2026, 11, 31)), "۱۰ دی ۱۴۰۵");
+});
