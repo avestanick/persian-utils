@@ -21,6 +21,8 @@ import {
   normalizePersianText,
   numberToPersianWords,
   slugifyPersian,
+  toJalaali,
+  formatJalaaliDate,
   toEnglishDigits,
   toPersianDigits,
 } from "persian-utils";
@@ -34,6 +36,8 @@ normalizeIranianMobile("0912 345 6789"); // "+989123456789"
 isValidNationalCode("0499370899"); // true
 isValidSheba("IR062960000000100324200001"); // true
 slugifyPersian("سلام دنیا"); // "slam-dnya"
+toJalaali(2026, 12, 31); // { jy: 1405, jm: 10, jd: 10 }
+formatJalaaliDate(new Date(2026, 11, 31)); // "۱۰ دی ۱۴۰۵"
 ```
 
 ## توابع / API
@@ -50,6 +54,11 @@ slugifyPersian("سلام دنیا"); // "slam-dnya"
 | `isValidNationalCode(value)` | Validate an Iranian national code checksum |
 | `isValidSheba(value)` | Validate an Iranian IBAN/Sheba with mod-97 |
 | `slugifyPersian(value)` | Create a simple Latin slug from Persian text |
+| `toJalaali(gy, gm, gd)` | Convert a Gregorian date to Jalali |
+| `toGregorian(jy, jm, jd)` | Convert a Jalali date to Gregorian |
+| `isLeapJalaaliYear(jy)` | Check whether a Jalali year is a leap year |
+| `jalaaliMonthLength(jy, jm)` | Days in a Jalali month |
+| `formatJalaaliDate(date)` | Format a date as a Persian Jalali string |
 
 ## توسعه / Development
 
